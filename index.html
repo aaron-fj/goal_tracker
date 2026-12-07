@@ -217,6 +217,7 @@
             const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
             const [isCatModalOpen, setIsCatModalOpen] = useState(false);
             const [dismissedReviewBanner, setDismissedReviewBanner] = useState(false);
+            const [collapsedCategories, setCollapsedCategories] = useState({});
 
             // Category & Subcomponent Editor state
             const [newCatName, setNewCatName] = useState('');
@@ -366,6 +367,42 @@
 
             const handleToday = () => {
                 setCurrentDate(formatLocalDate(new Date()));
+            };
+
+            const toggleCategoryCollapse = (catId) => {
+                setCollapsedCategories(prev => ({ ...prev, [catId]: !prev[catId] }));
+            };
+
+            const openAddTaskForCategory = (cat) => {
+                setSelectedCategory(cat.id);
+                if (cat.subcomponents && cat.subcomponents.length > 0) {
+                    setSelectedSubcomp(cat.subcomponents[0].id);
+                }
+                setIsTaskModalOpen(true);
+            };
+
+            const openTaskDetailModal = (catId, subId, task) => {
+                setEditingTaskCtx({ catId, subId, taskId: task.id });
+                setEditTaskName(task.name || '');
+                setEditTaskFreqType(task.freqType || task.frequency || 'daily');
+                setEditTaskDays(task.customDays || [1, 3, 5]);
+                setEditTaskMultiWeeks(
+                    Array.isArray(task.nthWeeks)
+                        ? task.nthWeeks
+                        : (task.nthWeek ? [Number(task.nthWeek)] : [2, 4])
+                );
+                setEditTaskMultiDays(
+                    Array.isArray(task.nthDays)
+                        ? task.nthDays
+                        : (task.nthDay !== undefined ? [Number(task.nthDay)] : [2])
+                );
+                setEditTaskDueDate(task.dueDate || '');
+                setEditTaskComments(task.comments || '');
+                setEditTaskArchived(!!task.archived);
+                setEditTaskTargetValue(
+                    task.targetValue !== undefined && task.targetValue !== null ? String(task.targetValue) : ''
+                );
+                setEditTaskTargetUnit(task.targetUnit || '');
             };
 
             // Determine task's cadence bucket: 'daily' | 'weekly' | 'monthly' | 'other'
@@ -1344,12 +1381,34 @@
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {categories.map(cat => {
                             const hasVisible = cat.subcomponents.some(sub => sub.tasks.some(t => isTaskVisibleForView(t, view)));
+                            const isCollapsed = !!collapsedCategories[cat.id];
+                            const visibleCount = cat.subcomponents.reduce((acc, sub) => acc + sub.tasks.filter(t => isTaskVisibleForView(t, view)).length, 0);
                             return (
                                 <div key={cat.id} className="bg-slate-900 rounded-2xl shadow-lg border border-slate-800 p-6 flex flex-col justify-between">
                                     <div>
-                                        <div className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border mb-4 ${cat.color}`}>
-                                            {cat.name}
+                                        <div className="flex items-center justify-between gap-2 mb-4">
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleCategoryCollapse(cat.id)}
+                                                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border transition hover:opacity-90 cursor-pointer ${cat.color}`}
+                                                title={isCollapsed ? 'Click to expand category' : 'Click to collapse category'}
+                                            >
+                                                <span className="text-[10px]">{isCollapsed ? '▶' : '▼'}</span>
+                                                <span>{cat.name}</span>
+                                                {isCollapsed && (
+                                                    <span className="opacity-75 font-normal">({visibleCount})</span>
+                                                )}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => openAddTaskForCategory(cat)}
+                                                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 transition shrink-0"
+                                                title={`Add task to ${cat.name}`}
+                                            >
+                                                + Task
+                                            </button>
                                         </div>
+                                        {!isCollapsed && (
                                         <div className="space-y-4">
                                             {cat.subcomponents.map(sub => {
                                                 const visibleSubTasks = sub.tasks.filter(t => isTaskVisibleForView(t, view));
@@ -1512,11 +1571,23 @@
                                                 </p>
                                             )}
                                         </div>
+                                        )}
                                     </div>
                                 </div>
                             );
                         })}
                     </div>
+
+                    {/* Floating Add Task Button */}
+                    <button
+                        type="button"
+                        onClick={() => setIsTaskModalOpen(true)}
+                        className="fixed bottom-6 right-6 z-40 bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-3 rounded-full shadow-2xl border border-blue-400/30 flex items-center gap-2 transition transform hover:scale-105"
+                        title="Add New Task"
+                    >
+                        <span className="text-lg leading-none">+</span>
+                        <span className="text-sm">Add Task</span>
+                    </button>
 
                     {/* Task Detail / Edit Modal (Recurrence, Due Date, Numeric Target, Comments, Archive) */}
                     {editingTaskCtx && (
